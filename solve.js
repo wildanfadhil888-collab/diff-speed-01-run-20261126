@@ -35,13 +35,13 @@ function editRuns(a, b) {
   if (N === 0 && M === 0) return [];
   // Vs[d] is an Int32Array of length 2d+1, index k+d, holding the x (old lines
   // consumed) the furthest path of d edits reaches on diagonal k after its snake,
-  // or -1 when no path exists on that diagonal.
+  // stored as x+1 so 0 means no path exists on that diagonal (no fill needed).
   const Vs = [];
   let x = 0;
   let y = 0;
   while (x < N && y < M && a[x] === b[y]) { x++; y++; }
   const v0 = new Int32Array(1);
-  v0[0] = x;
+  v0[0] = x + 1;
   Vs.push(v0);
   if (x === N && y === M) return x > 0 ? [{ kind: KEEP, count: x }] : [];
   let fd = -1;
@@ -49,12 +49,11 @@ function editRuns(a, b) {
   outer:
   for (let d = 1; d <= N + M; d++) {
     const vd = new Int32Array(2 * d + 1);
-    vd.fill(-1);
     const prev = Vs[d - 1];
     for (let k = -d; k <= d; k += 2) {
       // V_{d-1}[k-1] (deletion's source) and V_{d-1}[k+1] (insertion's source).
-      const delRaw = k > -d ? prev[k + d - 2] : -1;
-      const insRaw = k < d ? prev[k + d] : -1;
+      const delRaw = (k > -d ? prev[k + d - 2] : 0) - 1;
+      const insRaw = (k < d ? prev[k + d] : 0) - 1;
       // Guards, same as the reference: a deletion needs an old line left, an
       // insertion needs a new line left.
       const delValid = delRaw >= 0 && delRaw < N;
@@ -64,7 +63,7 @@ function editRuns(a, b) {
       let xx = delValid && (!insValid || delRaw + 1 >= insRaw) ? delRaw + 1 : insRaw;
       let yy = xx - k;
       while (xx < N && yy < M && a[xx] === b[yy]) { xx++; yy++; }
-      vd[k + d] = xx;
+      vd[k + d] = xx + 1;
       if (xx === N && yy === M) { Vs[d] = vd; fd = d; fk = k; break outer; }
     }
     Vs.push(vd);
@@ -74,11 +73,11 @@ function editRuns(a, b) {
   const ops = [];
   let cd = fd;
   let ck = fk;
-  let cx = Vs[fd][fk + fd];
+  let cx = Vs[fd][fk + fd] - 1;
   while (cd > 0) {
     const prev = Vs[cd - 1];
-    const delRaw = ck > -cd ? prev[ck + cd - 2] : -1;
-    const insRaw = ck < cd ? prev[ck + cd] : -1;
+    const delRaw = (ck > -cd ? prev[ck + cd - 2] : 0) - 1;
+    const insRaw = (ck < cd ? prev[ck + cd] : 0) - 1;
     const delValid = delRaw >= 0 && delRaw < N;
     const insValid = insRaw >= 0 && insRaw - (ck + 1) < M;
     let isDel;
